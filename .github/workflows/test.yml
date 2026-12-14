@@ -1,0 +1,51 @@
+name: Cinema Ticket Mini — CI Automation Test
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Run TestNG Smoke Tests (Gate)
+        run: mvn test -Ptestng -Dgroups=smoke
+
+      - name: Run Full JUnit 5 Suite (Captures Seeded Bug #1)
+        continue-on-error: true
+        run: mvn test -Pjunit
+
+      - name: Run Full TestNG Suite (Captures Seeded Bug #2)
+        continue-on-error: true
+        run: mvn test -Ptestng
+
+      - name: Run Selenium E2E Suite with Embedded AppServer (Captures Seeded Bug #3)
+        continue-on-error: true
+        env:
+          CI: "true"
+        run: mvn test -Pselenium -Dheadless=true
+
+      - name: Upload Test Reports & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinema-test-reports
+          if-no-files-found: ignore
+          path: |
+            target/surefire-reports/
+            target/extent-reports/
+            screenshots/
